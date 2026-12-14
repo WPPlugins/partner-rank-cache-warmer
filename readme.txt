@@ -4,7 +4,7 @@ Tags: cache, litespeed, preload, warm cache, wp rocket
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,5 +67,14 @@ Not in this version. If LiteSpeed's separate mobile cache is switched on, mobile
 
 == Changelog ==
 
+= 1.0.1 =
+* Fixed: the settings page kept reloading every few seconds, which wiped anything typed into it.
+* Fixed: the starting page list could include dead links from unused menus, such as those left by a theme demo import. It now uses the menus your theme displays, skips links to missing or unpublished pages, and leaves out basket, checkout and account pages.
+
 = 1.0.0 =
 * First release.
+
+== Upgrade Notice ==
+
+= 1.0.1 =
+Fixes the settings page reloading by itself and dead links in the starting page list.

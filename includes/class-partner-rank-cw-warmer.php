@@ -130,25 +130,109 @@ class Partner_Rank_CW_Warmer {
 	}
 
 	/**
-	 * Home page plus the site's menu links, as a starting list.
+	 * Home page plus the live pages linked from the site's menus, as a starting list.
+	 * Menus assigned to a theme location are used first, so unused menus left over
+	 * from a demo import are ignored. Links to missing or unpublished content are skipped.
 	 *
 	 * @return string[]
 	 */
 	public static function suggested_urls() {
+		$menu_ids = array_filter( array_map( 'absint', (array) get_nav_menu_locations() ) );
+		if ( empty( $menu_ids ) ) {
+			$menu_ids = wp_list_pluck( wp_get_nav_menus(), 'term_id' );
+		}
+
+		$skip  = self::no_cache_page_ids();
 		$lines = array( home_url( '/' ) );
-		foreach ( wp_get_nav_menus() as $menu ) {
-			$items = wp_get_nav_menu_items( $menu->term_id );
+		foreach ( array_unique( $menu_ids ) as $menu_id ) {
+			$items = wp_get_nav_menu_items( $menu_id );
 			if ( ! $items ) {
 				continue;
 			}
 			foreach ( $items as $item ) {
-				if ( ! empty( $item->url ) && '#' !== $item->url ) {
-					$lines[] = strtok( $item->url, '#' );
+				$url = self::menu_item_url( $item, $skip );
+				if ( $url ) {
+					$lines[] = $url;
 				}
 			}
 		}
+
+		// A site with no usable menu still gets its published pages.
+		if ( count( $lines ) < 3 ) {
+			$pages = get_posts(
+				array(
+					'post_type'      => 'page',
+					'post_status'    => 'publish',
+					'posts_per_page' => 25,
+					'orderby'        => 'menu_order',
+					'order'          => 'ASC',
+					'fields'         => 'ids',
+				)
+			);
+			foreach ( $pages as $page_id ) {
+				if ( ! in_array( (int) $page_id, $skip, true ) ) {
+					$lines[] = get_permalink( $page_id );
+				}
+			}
+		}
+
 		$clean = self::clean_urls( $lines );
 		return $clean['urls'];
+	}
+
+	/**
+	 * The address of one menu item, or '' when it points nowhere useful.
+	 *
+	 * @param WP_Post $item Menu item.
+	 * @param int[]   $skip Page IDs that should never be cached.
+	 * @return string
+	 */
+	private static function menu_item_url( $item, $skip ) {
+		if ( ! empty( $item->_invalid ) ) {
+			return '';
+		}
+
+		if ( 'post_type' === $item->type ) {
+			$post_id = (int) $item->object_id;
+			if ( in_array( $post_id, $skip, true ) || 'publish' !== get_post_status( $post_id ) ) {
+				return '';
+			}
+			return (string) get_permalink( $post_id );
+		}
+
+		$url = strtok( (string) $item->url, '#' );
+		if ( ! $url || ! self::is_own_url( $url ) ) {
+			return '';
+		}
+
+		// Custom links such as /?page_id=123 must point at live content.
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+		if ( '' !== $query ) {
+			$post_id = url_to_postid( $url );
+			if ( ! $post_id || in_array( $post_id, $skip, true ) || 'publish' !== get_post_status( $post_id ) ) {
+				return '';
+			}
+			return (string) get_permalink( $post_id );
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Basket, checkout and account pages are never cached, so warming them is wasted effort.
+	 *
+	 * @return int[]
+	 */
+	private static function no_cache_page_ids() {
+		$ids = array();
+		if ( function_exists( 'wc_get_page_id' ) ) {
+			foreach ( array( 'cart', 'checkout', 'myaccount' ) as $page ) {
+				$ids[] = (int) wc_get_page_id( $page );
+			}
+		}
+		return array_values( array_filter( $ids, function ( $id ) {
+			return $id > 0;
+		} ) );
 	}
 
 	public static function activate() {

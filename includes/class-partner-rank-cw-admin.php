@@ -54,7 +54,7 @@ class Partner_Rank_CW_Admin {
 			'partner-rank-cw-admin',
 			'partnerRankCW',
 			array(
-				'active'  => Partner_Rank_CW_Warmer::is_active( get_option( Partner_Rank_CW_Warmer::OPT_RUN ) ) ? 1 : 0,
+				'active'  => Partner_Rank_CW_Warmer::is_active( get_option( Partner_Rank_CW_Warmer::OPT_RUN ) ) ? 'yes' : 'no',
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( 'partner_rank_cw_status' ),
 				'pageUrl' => admin_url( 'options-general.php?page=' . self::SLUG ),

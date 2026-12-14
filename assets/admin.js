@@ -19,7 +19,8 @@
 	}
 
 	// While a run is going, reload the page each time another page is done.
-	if ( ! cfg.active ) {
+	// wp_localize_script turns every value into a string, so compare the text.
+	if ( 'yes' !== cfg.active ) {
 		return;
 	}
 	var last = -1;
