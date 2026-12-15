@@ -40,10 +40,17 @@ class Partner_Rank_CW_Warmer {
 		add_action( self::HOOK_RUN, array( $this, 'run_batch' ) );
 		add_action( 'shutdown', array( $this, 'maybe_loopback' ) );
 
-		// Purges that the caching plugins announce themselves.
-		add_action( 'litespeed_purged_all', array( $this, 'on_purge_all' ) );
-		add_action( 'after_rocket_clean_domain', array( $this, 'on_purge_all' ) );
+		// Purges that caching plugins announce themselves.
+		foreach ( self::purge_actions() as $action ) {
+			add_action( $action, array( $this, 'on_purge_all' ), 99 );
+		}
 		add_action( 'after_rocket_clean_post', array( $this, 'on_content_change' ) );
+
+		// 20i StackCache announces nothing, so catch its two purge buttons directly.
+		add_action( 'wp_ajax_purge-all-cache', array( $this, 'on_stackcache_button' ), 1 );
+		add_action( 'admin_init', array( $this, 'on_stackcache_form' ), 1 );
+		add_action( 'activated_plugin', array( $this, 'on_plugin_toggle' ), 99 );
+		add_action( 'deactivated_plugin', array( $this, 'on_plugin_toggle' ), 99 );
 
 		// WordPress events that make LiteSpeed and WP Rocket purge pages.
 		add_action( 'transition_post_status', array( $this, 'on_post_status' ), 99, 3 );
@@ -257,6 +264,61 @@ class Partner_Rank_CW_Warmer {
 	/* ------------------------------------------------------------------
 	 * Purge detection
 	 * ---------------------------------------------------------------- */
+
+	/**
+	 * Actions fired by caching plugins after a full purge. Each was checked in that
+	 * plugin's own code. Add a host's or plugin's own action with the filter.
+	 *
+	 * @return string[]
+	 */
+	public static function purge_actions() {
+		$actions = array(
+			'litespeed_purged_all',                 // LiteSpeed Cache.
+			'after_rocket_clean_domain',            // WP Rocket.
+			'w3tc_flush_all',                       // W3 Total Cache.
+			'wp_cache_cleared',                     // WP Super Cache.
+			'wpfc_delete_cache',                    // WP Fastest Cache.
+			'siteground_optimizer_flush_cache',     // SiteGround Speed Optimizer.
+			'wpo_cache_flush',                      // WP-Optimize.
+			'wphb_clear_page_cache',                // Hummingbird.
+			'breeze_clear_all_cache',               // Breeze.
+			'cache_enabler_complete_cache_cleared', // Cache Enabler.
+			'autoptimize_action_cachepurged',       // Autoptimize.
+		);
+		return array_unique( array_filter( (array) apply_filters( 'partner_rank_cw_purge_actions', $actions ), 'is_string' ) );
+	}
+
+	/**
+	 * StackCache's admin bar link: admin-ajax.php?action=purge-all-cache.
+	 * Runs before StackCache's own handler, which purges and then exits.
+	 */
+	public function on_stackcache_button() {
+		if ( class_exists( 'WPStackCache' ) && current_user_can( 'edit_posts' ) ) {
+			$this->queue( 'cache purged' );
+		}
+	}
+
+	/**
+	 * StackCache's "Purge all" button on its settings screen posts stack-cache-purge-all.
+	 * Only its presence is checked; no value is read or stored.
+	 */
+	public function on_stackcache_form() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- StackCache's own form; we only schedule a warm-up.
+		if ( isset( $_POST['stack-cache-purge-all'] ) && class_exists( 'WPStackCache' ) && current_user_can( 'edit_posts' ) ) {
+			$this->queue( 'cache purged' );
+		}
+	}
+
+	/**
+	 * Most page caches, StackCache included, purge everything when a plugin is switched on or off.
+	 *
+	 * @param string $plugin Plugin basename.
+	 */
+	public function on_plugin_toggle( $plugin ) {
+		if ( plugin_basename( PARTNER_RANK_CW_FILE ) !== $plugin ) {
+			$this->queue( 'cache purged' );
+		}
+	}
 
 	public function on_purge_all() {
 		$this->queue( 'cache purged' );
@@ -510,7 +572,7 @@ class Partner_Rank_CW_Warmer {
 	 * Picks out whichever cache header the host or plugin sends.
 	 */
 	private static function cache_header( $response ) {
-		$names = array( 'x-litespeed-cache', 'x-qc-cache', 'x-hcdn-cache-status', 'cf-cache-status', 'x-proxy-cache', 'x-cache', 'x-rocket-nginx-serving-static' );
+		$names = array( 'x-litespeed-cache', 'x-qc-cache', 'x-origin-cache-status', 'x-hcdn-cache-status', 'x-cdn-cache-status', 'cf-cache-status', 'x-proxy-cache', 'x-cache', 'x-rocket-nginx-serving-static' );
 		foreach ( $names as $name ) {
 			$value = wp_remote_retrieve_header( $response, $name );
 			if ( is_array( $value ) ) {
