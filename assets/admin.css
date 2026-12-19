@@ -26,3 +26,17 @@
 	.prcw-results td.prcw-url{display:block;font-weight:600;padding-bottom:4px}
 	.prcw-results code{font-size:11px}
 }
+.prcw-h3{margin:22px 0 4px;font-size:14px;padding-top:16px;border-top:1px solid #f0f0f1}
+.prcw-mid{font-size:15px;font-weight:600;margin:12px 0 6px;color:#1d2327}
+.prcw-bar-sm span{background:#72aee6}
+.prcw-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.prcw-actions form{margin:0}
+.prcw-secondary{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.prcw-secondary form{margin:0}
+.prcw-inline{display:flex;gap:24px;flex-wrap:wrap}
+.prcw-sitemap-fields.is-off{opacity:.55}
+.prcw-list-warn{display:block;margin-top:4px;color:#996800}
+.prcw-list-warn[hidden]{display:none}
+.prcw-grid>*{min-width:0}
+.prcw .regular-text{width:100%;max-width:25em;box-sizing:border-box}
+.prcw-note code,.prcw-results p code{word-break:break-all}
